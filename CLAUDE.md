@@ -94,7 +94,7 @@ Rust's, and any change — a bug fix, an optimization, a new feature — inherit
   divergence it keeps from the C++; its entries 7 (the slice seed) and 8 (the hull's
   `+0.0`/`-0.0` tie order) describe behaviour this port shares. No oracle row exercises any
   of it. The crate v0.15.0 and its NuGet ManifoldRust 0.5.1 (release commit `a866917`) carry
-  all of the above. The crate v0.16.0 and NuGet ManifoldRust 0.5.2 (release commit `d1cdf28`) carry everything below as well, and the oracle lane is pinned to 0.5.2.
+  all of the above. The crate v0.16.0 and NuGet ManifoldRust 0.5.2 (release commit `d1cdf28`) carry everything below except the robust face-ID provenance; the crate v0.18.0 and NuGet ManifoldRust 0.5.3 (cut from `6b784df`) carry all of it, and the oracle lane is pinned to 0.5.3.
   Likewise QuickHull decides "above a face" with the exact `orient3d` of the face's corners
   (the Rust's `is_above`, manifold-rust `a69e579`, its CPP_DIVERGENCES entry 11; this
   port's retired ledger entry 7), so hulls of inputs with collinear or coplanar points -
@@ -144,9 +144,10 @@ Rust's, and any change — a bug fix, an optimization, a new feature — inherit
   IDs, so simplification merges only triangles of one source face. Robust results' run
   tables and face IDs, and - through that simplification - their triangle counts and
   vertex lists, therefore differ against a Rust checkout older than `a4063bc`, or the
-  NuGet ManifoldRust 0.5.2 natives: twelve of the oracle lane's robust rows disagree with
-  0.5.2 and need natives built from crate 0.18.0 (`b35c6bf`). The crate v0.17.0
-  (`f11991f`) added only the face-ID provenance tests and doc comments.
+  NuGet ManifoldRust 0.5.2 natives, on twelve of the oracle lane's robust rows. The crate
+  v0.18.0 (`b35c6bf`) and NuGet ManifoldRust 0.5.3 (cut from `6b784df`, which adds only a
+  doc comment) carry it, and the oracle lane, pinned to 0.5.3, agrees on all 34 rows. The
+  crate v0.17.0 (`f11991f`) added only the face-ID provenance tests and doc comments.
   Two items in the Rust's CPP_DIVERGENCES "Known unresolved mismatches" describe
   behaviour this port shares. The exact union of the Thingi10K 641145 folded operand pair
   comes out 3.9e-3 short (`SwapDegenerates` cuts solid beside a zero-thickness fin;
@@ -158,7 +159,8 @@ Rust's, and any change — a bug fix, an optimization, a new feature — inherit
   instanced leaves). Both ports keep it until they change together, so a trace diff
   against the C++ must expect it, and one against the Rust sees no difference.
 - **Oracle:** `manifold-rust/dotnet/ManifoldRust`, a P/Invoke binding over the Rust cdylib,
-  consumed as the published NuGet package (natives for win-x64/linux-x64/osx-arm64/osx-x64,
+  consumed as the published NuGet package ManifoldRust 0.5.3 (manifold-rust 0.18.0, cut
+  from `6b784df`; natives for win-x64/linux-x64/osx-arm64/osx-x64,
   so the lane runs in CI). It is not this library's ancestor and nothing here calls into it
   at runtime — it exists so the two implementations can be compared. `MANIFOLD_RS_NATIVE`
   points the lane at an unpublished cargo build instead.
