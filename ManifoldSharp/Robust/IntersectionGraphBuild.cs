@@ -738,7 +738,8 @@ namespace ManifoldSharp.Robust
 						new UVec3(
 							interner.InternF64(t[0]),
 							interner.InternF64(t[1]),
-							interner.InternF64(t[2]))));
+							interner.InternF64(t[2])),
+						false));
 				}
 				else
 				{
@@ -761,7 +762,7 @@ namespace ManifoldSharp.Robust
 						UVec3 vi = arr.Flipped
 							? new UVec3(ids[a], ids[c], ids[b])
 							: new UVec3(ids[a], ids[b], ids[c]);
-						pieces.Add(new Piece((byte)m, ti, vi));
+						pieces.Add(new Piece((byte)m, ti, vi, false));
 					}
 				}
 			}

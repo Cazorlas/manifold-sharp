@@ -44,6 +44,8 @@
 //                          extraction, re-exported through `cells`)
 //     ray_shoot          — exact winding numbers (residual component seeds)
 //     soup               — triangle-soup import (closed/orientable validation)
+//     assemble           — selected pieces to a Manifold (properties, and the
+//                          source-face references from provenance)
 //
 //   Classification follows the mesh-arrangement formulation (Zhou, Grinspun,
 //   Zorin, Jacobson 2016 — what libigl's mesh_boolean uses), which subsumes
@@ -221,7 +223,8 @@ namespace ManifoldSharp.Robust
 								new UVec3(
 									interner.InternF64(t[0]),
 									interner.InternF64(t[1]),
-									interner.InternF64(t[2]))));
+									interner.InternF64(t[2])),
+								false));
 						}
 
 						PropCtx disjointCtx = new PropCtx(
@@ -229,12 +232,13 @@ namespace ManifoldSharp.Robust
 							new IReadOnlyList<Vec3[]>[] { pTris, qTris },
 							new IReadOnlyList<double>[] { pProps, qProps });
 						PropCtx? disjointProps = disjointCtx.OutNumProp() > 0 ? disjointCtx : null;
-						return AssembleFunctions.Assemble(
+						return AssembleFunctions.AssembleWithRefs(
 							pieces,
 							interner.Verts,
 							interner.VertsF64,
 							_ => true,
-							disjointProps).IntoImpl();
+							disjointProps,
+							RefCtx.ForOperands(a, b, false)).IntoImpl();
 					}
 
 					case OpType.Intersect:
@@ -256,7 +260,8 @@ namespace ManifoldSharp.Robust
 				new[] { a.NumProp, b.NumProp },
 				new IReadOnlyList<Vec3[]>[] { pTris, qTris },
 				new IReadOnlyList<double>[] { pProps, qProps });
-			return ClassifyAndAssemble(ctx, op, rule, token, progress);
+			RefCtx refs = RefCtx.ForOperands(a, b, op == OpType.Subtract);
+			return ClassifyAndAssemble(ctx, refs, op, rule, token, progress);
 		}
 
 		/// <summary>
@@ -282,7 +287,9 @@ namespace ManifoldSharp.Robust
 		/// <para>
 		/// Corner properties survive: the operand occupies mesh slot 0, the same slot a
 		/// two-operand boolean gives it, so <see cref="PropCtx"/> interpolates them onto the
-		/// rebuilt triangles unchanged.
+		/// rebuilt triangles unchanged, and so do face references: every rebuilt triangle
+		/// carries the <c>TriRef</c> of the input triangle it lies on, on a backside sibling
+		/// run where the rebuild reversed it.
 		/// </para>
 		/// </remarks>
 		/// <param name="a">The mesh to rebuild.</param>
@@ -313,40 +320,51 @@ namespace ManifoldSharp.Robust
 				new[] { a.NumProp, 0 },
 				new IReadOnlyList<Vec3[]>[] { pTris, Array.Empty<Vec3[]>() },
 				new IReadOnlyList<double>[] { pProps, Array.Empty<double>() });
-			return ClassifyAndAssemble(ctx, OpType.Add, rule, token, progress);
+			RefCtx refs = RefCtx.ForSingle(a);
+			return ClassifyAndAssemble(ctx, refs, OpType.Add, rule, token, progress);
 		}
 
 		/// <summary>
-		/// Import a raw triangle list as a boolean result (used by
-		/// <see cref="Boolean3Functions.ComposeMeshes"/> when any input is a soup; positions
-		/// only — the property-aware disjoint-union path in <see cref="BooleanWithRule"/>
-		/// builds its own tagged pieces).
+		/// Concatenate <paramref name="meshes"/> (at least one a soup) into one boolean result
+		/// — <see cref="Boolean3Functions.ComposeMeshes"/>' soup branch.
 		/// </summary>
-		/// <param name="tris">The triangles.</param>
-		/// <returns>The imported impl.</returns>
-		internal static ManifoldImpl AssembleAll(IReadOnlyList<Vec3[]> tris)
+		/// <remarks>
+		/// Positions and face references survive: every triangle keeps its input's
+		/// <c>TriRef</c>, with mesh IDs and coplanar groups renumbered as the strict branch
+		/// renumbers them, then fresh mesh IDs handed out the same way.
+		/// </remarks>
+		/// <param name="meshes">The inputs, in order.</param>
+		/// <returns>The concatenated impl.</returns>
+		internal static ManifoldImpl AssembleAll(IReadOnlyList<ManifoldImpl> meshes)
 		{
-			ArgumentNullException.ThrowIfNull(tris);
+			ArgumentNullException.ThrowIfNull(meshes);
 			VertInterner interner = new VertInterner();
-			List<Piece> pieces = new List<Piece>(tris.Count);
-			for (int i = 0; i < tris.Count; i++)
+			List<Piece> pieces = new List<Piece>();
+			foreach (ManifoldImpl m in meshes)
 			{
-				Vec3[] t = tris[i];
-				pieces.Add(new Piece(
-					0,
-					i,
-					new UVec3(
-						interner.InternF64(t[0]),
-						interner.InternF64(t[1]),
-						interner.InternF64(t[2]))));
+				foreach (Vec3[] t in Soup.ImplToTris(m))
+				{
+					pieces.Add(new Piece(
+						0,
+						pieces.Count,
+						new UVec3(
+							interner.InternF64(t[0]),
+							interner.InternF64(t[1]),
+							interner.InternF64(t[2])),
+						false));
+				}
 			}
 
-			return AssembleFunctions.Assemble(
+			RefCtx refs = RefCtx.ForCompose(meshes);
+			ManifoldImpl outImpl = AssembleFunctions.AssembleWithRefs(
 				pieces,
 				interner.Verts,
 				interner.VertsF64,
 				_ => true,
-				null).IntoImpl();
+				null,
+				refs).IntoImpl();
+			outImpl.IncrementMeshIds();
+			return outImpl;
 		}
 
 		/// <summary>True when a token exists and has been cancelled.</summary>
@@ -419,6 +437,8 @@ namespace ManifoldSharp.Robust
 		/// its winding is 0 in every cell, which no rule calls solid.
 		/// </remarks>
 		/// <param name="ctx">The operands' positions and properties.</param>
+		/// <param name="refs">The input face behind every operand triangle; each output
+		/// triangle keeps the one its piece lies on.</param>
 		/// <param name="op">The boolean operation.</param>
 		/// <param name="rule">The winding rule.</param>
 		/// <param name="token">The cancellation token, or null.</param>
@@ -426,6 +446,7 @@ namespace ManifoldSharp.Robust
 		/// <returns>The result impl.</returns>
 		private static ManifoldImpl ClassifyAndAssemble(
 			PropCtx ctx,
+			RefCtx refs,
 			OpType op,
 			WindingRule rule,
 			CancelToken? token,
@@ -474,12 +495,13 @@ namespace ManifoldSharp.Robust
 			List<Piece> pieces = Cells.Extract(graph, complex, wind, op, rule);
 			PropCtx? props = ctx.OutNumProp() > 0 ? ctx : null;
 			long? tAsm = Timing.Start();
-			Manifold outManifold = AssembleFunctions.Assemble(
+			Manifold outManifold = AssembleFunctions.AssembleWithRefs(
 				pieces,
 				graph.Verts,
 				graph.VertsF64,
 				_ => true,
-				props);
+				props,
+				refs);
 			Timing.Print("robust: assemble+import", tAsm);
 			return outManifold.IntoImpl();
 		}

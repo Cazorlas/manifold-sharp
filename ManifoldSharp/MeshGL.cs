@@ -135,13 +135,21 @@ namespace ManifoldSharp
 		/// <summary>Optional: run start indices into triVerts.</summary>
 		public List<uint> RunIndex { get; set; }
 
-		/// <summary>Optional: original mesh ID per run.</summary>
+		/// <summary>
+		/// Optional: original mesh ID per run. On import, empty means one freshly reserved ID
+		/// for the whole mesh; on export, the ID of the input mesh each run's triangles came
+		/// from.
+		/// </summary>
 		public List<uint> RunOriginalId { get; set; }
 
 		/// <summary>Optional: 3x4 column-major transform per run (12 elements each).</summary>
 		public List<float> RunTransform { get; set; }
 
-		/// <summary>Optional: source face ID per triangle.</summary>
+		/// <summary>
+		/// Optional: source face ID per triangle. Kept through import and booleans; on
+		/// export, the face ID of the input triangle each output triangle lies on, or its
+		/// coplanar group where the input had none.
+		/// </summary>
 		public List<uint> FaceId { get; set; }
 
 		/// <summary>Optional: halfedge tangent vectors (4 per halfedge).</summary>

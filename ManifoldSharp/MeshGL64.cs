@@ -79,14 +79,20 @@ namespace ManifoldSharp
 		/// <summary>
 		/// Optional: original mesh ID per run. Always 32-bit, on both instantiations — a
 		/// mesh ID is not an index into the mesh, so the Rust field is <c>Vec&lt;u32&gt;</c>
-		/// regardless of the index parameter.
+		/// regardless of the index parameter. On import, empty means one freshly reserved
+		/// ID for the whole mesh; on export, the ID of the input mesh each run's triangles
+		/// came from.
 		/// </summary>
 		public List<uint> RunOriginalId { get; set; }
 
 		/// <summary>Optional: 3x4 column-major transform per run (12 elements each).</summary>
 		public List<double> RunTransform { get; set; }
 
-		/// <summary>Optional: source face ID per triangle.</summary>
+		/// <summary>
+		/// Optional: source face ID per triangle. Kept through import and booleans; on
+		/// export, the face ID of the input triangle each output triangle lies on, or its
+		/// coplanar group where the input had none.
+		/// </summary>
 		public List<ulong> FaceId { get; set; }
 
 		/// <summary>Optional: halfedge tangent vectors (4 per halfedge).</summary>

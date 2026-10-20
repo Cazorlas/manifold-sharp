@@ -35,6 +35,11 @@
 //   vertices linked by merge vectors, mirroring the exact engine's MeshGL
 //   output shape.
 //
+//   With a provenance context (robust/provenance.rs), each output triangle
+//   also carries the `TriRef` of the input triangle its piece lies on, so the
+//   simplification below merges only triangles of one source face and the
+//   export reports run original IDs and face IDs as for an exact-engine result.
+//
 // ── The one rounding path ────────────────────────────────────────────────────
 // Nothing here re-rounds a rational position: `vertsF64` already holds the
 // correctly rounded image of every interned vertex (built once by
@@ -105,7 +110,8 @@ namespace ManifoldSharp.Robust
 		/// positions for the output — no per-vertex rational rounding here. With a
 		/// <see cref="PropCtx"/> whose operands carry properties, output vertices get
 		/// interpolated properties; otherwise the output is positions-only and
-		/// byte-identical to the pre-property behavior.
+		/// byte-identical to the pre-property behavior. The output is one fresh run with no
+		/// face IDs; <see cref="AssembleWithRefs"/> keeps the source faces.
 		/// </remarks>
 		/// <param name="pieces">Every candidate piece.</param>
 		/// <param name="verts">The interned exact vertices.</param>
@@ -119,6 +125,28 @@ namespace ManifoldSharp.Robust
 			IReadOnlyList<Vec3> vertsF64,
 			Func<int, bool> select,
 			PropCtx? props)
+		{
+			return AssembleWithRefs(pieces, verts, vertsF64, select, props, null);
+		}
+
+		/// <summary>
+		/// <see cref="Assemble"/> where, given a <see cref="RefCtx"/>, each output triangle
+		/// carries the <c>TriRef</c> of the input triangle its piece lies on (Provenance.cs).
+		/// </summary>
+		/// <param name="pieces">Every candidate piece.</param>
+		/// <param name="verts">The interned exact vertices.</param>
+		/// <param name="vertsF64">Their correctly rounded f64 images.</param>
+		/// <param name="select">Which piece indices to keep.</param>
+		/// <param name="props">The property context, or null for positions only.</param>
+		/// <param name="refs">The provenance context, or null for one fresh run.</param>
+		/// <returns>The assembled manifold.</returns>
+		public static Manifold AssembleWithRefs(
+			IReadOnlyList<Piece> pieces,
+			IReadOnlyList<R3> verts,
+			IReadOnlyList<Vec3> vertsF64,
+			Func<int, bool> select,
+			PropCtx? props,
+			RefCtx? refs)
 		{
 			ArgumentNullException.ThrowIfNull(pieces);
 			ArgumentNullException.ThrowIfNull(verts);
@@ -230,7 +258,14 @@ namespace ManifoldSharp.Robust
 			// The robust import handles everything rounding can produce: verts that
 			// collapsed to identical f64 positions, exactly-degenerate triangles,
 			// and non-manifold connectivity (kept as a soup impl).
-			Manifold outManifold = Manifold.FromMeshGL64RobustAssembled(mesh);
+			AssembledRefs? triRefs = null;
+			if (refs != null)
+			{
+				(List<TriRef> triRef, SortedDictionary<int, Relation> relations) = refs.OutputRefs(selected);
+				triRefs = new AssembledRefs(triRef, relations);
+			}
+
+			Manifold outManifold = Manifold.FromMeshGL64RobustAssembled(mesh, triRefs);
 
 			// Manifold results get the same topology simplification the exact
 			// engine's boolean_result applies: without it the CDT's coplanar

@@ -89,7 +89,14 @@ namespace ManifoldSharp.Robust
 		/// face. That is what makes the output closed and consistently oriented no matter how
 		/// the input was wound — an inverted region of a self-intersecting scan still lands in
 		/// the right cells, and its emitted orientation is corrected on the way out. One
-		/// representative per wall is emitted, so a coincident stack contributes a single face.
+		/// representative per wall is emitted, so a coincident stack contributes a single face,
+		/// and the emitted triangle keeps that representative's provenance (<c>Mesh</c>,
+		/// <c>Tri</c>): the lowest-index piece of the stack. The graph emits every piece of
+		/// operand P before any of Q, so where coplanar faces of both operands coincide and
+		/// the wall survives, P's face supplies the output triangle — the same face the fast
+		/// engine keeps there (its symbolic perturbation expands P for a union and shrinks it
+		/// otherwise, so a surviving coincident face is always P's). <c>Flipped</c> records
+		/// when the emitted winding reverses the representative's.
 		/// </remarks>
 		/// <param name="graph">The intersection graph the pieces come from.</param>
 		/// <param name="complex">Its cell complex.</param>
@@ -133,7 +140,7 @@ namespace ManifoldSharp.Robust
 				UVec3 vi = inA
 					? piece.Vi
 					: new UVec3(piece.Vi[0], piece.Vi[2], piece.Vi[1]);
-				outPieces.Add(new Piece(piece.Mesh, piece.Tri, vi));
+				outPieces.Add(new Piece(piece.Mesh, piece.Tri, vi, !inA));
 			}
 
 			return outPieces;

@@ -45,13 +45,27 @@ namespace ManifoldSharp
 	/// </content>
 	public sealed partial class Manifold
 	{
-		/// <summary>Import a single-precision mesh.</summary>
+		/// <summary>
+		/// Import a single-precision mesh, matching C++ <c>Manifold(const MeshGL&amp;)</c>.
+		/// </summary>
+		/// <remarks>
+		/// Provenance survives the import, as in the reference: each triangle keeps
+		/// <c>mesh.FaceId[tri]</c> (any caller-chosen value; many triangles may share one,
+		/// coplanar or not), and each run keeps its <c>RunOriginalId</c>. When
+		/// <c>RunOriginalId</c> is empty the whole mesh gets one freshly reserved ID; to know
+		/// the ID up front, set <c>RunOriginalId = [Manifold.ReserveIds(1)]</c> and leave
+		/// <c>RunIndex</c> empty. Booleans carry both through, on the exact and the robust
+		/// engine alike, and an exported mesh's <c>RunOriginalId[run]</c> and
+		/// <c>FaceId[tri]</c> name the input mesh and input face each output triangle lies on.
+		/// <see cref="OriginalId"/> stays -1 for an imported mesh (the input is the original,
+		/// not this Manifold), and <see cref="AsOriginal"/> discards the face IDs.
+		/// </remarks>
 		/// <param name="mesh">The mesh to import.</param>
 		/// <returns>The manifold, or an empty one carrying the validation error.</returns>
 		public static Manifold FromMeshGL(MeshGL mesh)
 		{
 			ArgumentNullException.ThrowIfNull(mesh);
-			return FromMeshImpl(new MeshGLAccess(mesh), ImportMode.Strict, false);
+			return FromMeshImpl(new MeshGLAccess(mesh), ImportMode.Strict, false, null);
 		}
 
 		/// <summary>
@@ -62,14 +76,15 @@ namespace ManifoldSharp
 		/// coordinates, run transforms, tangents, and tolerance are consumed at full f64
 		/// precision, matching C++ <c>Manifold(const MeshGL64&amp;)</c>. Indices still
 		/// truncate to 32 bits exactly as the C++ import's <c>uint32_t</c> casts do — the
-		/// kernel indexes vertices with 32 bits.
+		/// kernel indexes vertices with 32 bits. Face IDs and run original IDs are kept as in
+		/// <see cref="FromMeshGL"/>.
 		/// </remarks>
 		/// <param name="mesh">The mesh to import.</param>
 		/// <returns>The manifold, or an empty one carrying the validation error.</returns>
 		public static Manifold FromMeshGL64(MeshGL64 mesh)
 		{
 			ArgumentNullException.ThrowIfNull(mesh);
-			return FromMeshImpl(new MeshGL64Access(mesh), ImportMode.Strict, false);
+			return FromMeshImpl(new MeshGL64Access(mesh), ImportMode.Strict, false, null);
 		}
 
 		/// <summary>
@@ -90,7 +105,7 @@ namespace ManifoldSharp
 		public static Manifold FromMeshGLRobust(MeshGL mesh)
 		{
 			ArgumentNullException.ThrowIfNull(mesh);
-			return FromMeshImpl(new MeshGLAccess(mesh), ImportMode.AllowSoup, false);
+			return FromMeshImpl(new MeshGLAccess(mesh), ImportMode.AllowSoup, false, null);
 		}
 
 		/// <summary>Double-precision variant of <see cref="FromMeshGLRobust"/>.</summary>
@@ -99,7 +114,7 @@ namespace ManifoldSharp
 		public static Manifold FromMeshGL64Robust(MeshGL64 mesh)
 		{
 			ArgumentNullException.ThrowIfNull(mesh);
-			return FromMeshImpl(new MeshGL64Access(mesh), ImportMode.AllowSoup, false);
+			return FromMeshImpl(new MeshGL64Access(mesh), ImportMode.AllowSoup, false, null);
 		}
 
 		/// <summary>
@@ -194,12 +209,19 @@ namespace ManifoldSharp
 		/// misclassify large valid triangles and physically move the surface. Every other
 		/// import path — including user meshes coming in through
 		/// <see cref="FromMeshGLRobust"/> — is unaffected.
+		/// <para>
+		/// <paramref name="refs"/>, when given, replaces the runs: one <c>TriRef</c> per
+		/// triangle of <paramref name="mesh"/> and the relations their mesh IDs name
+		/// (Robust/Provenance.cs), kept verbatim — coplanar IDs included, as the fast engine
+		/// keeps its inputs' — so simplification and export see each triangle's source face.
+		/// </para>
 		/// </remarks>
 		/// <param name="mesh">The mesh to import.</param>
+		/// <param name="refs">The per-triangle references and relations, or null.</param>
 		/// <returns>The manifold, or an empty one carrying the validation error.</returns>
-		internal static Manifold FromMeshGL64RobustAssembled(MeshGL64 mesh)
+		internal static Manifold FromMeshGL64RobustAssembled(MeshGL64 mesh, AssembledRefs? refs)
 		{
-			return FromMeshImpl(new MeshGL64Access(mesh), ImportMode.AllowSoup, true);
+			return FromMeshImpl(new MeshGL64Access(mesh), ImportMode.AllowSoup, true, refs);
 		}
 
 		/// <summary>Export a single-precision mesh.</summary>
@@ -329,7 +351,11 @@ namespace ManifoldSharp
 			return false;
 		}
 
-		private static Manifold FromMeshImpl(IMeshGLAccess mesh, ImportMode mode, bool skipSwap)
+		private static Manifold FromMeshImpl(
+			IMeshGLAccess mesh,
+			ImportMode mode,
+			bool skipSwap,
+			AssembledRefs? refs)
 		{
 			// NARROWING GUARD (num_prop). The Rust keeps num_prop at full width — on a
 			// 64-bit target `to_u64() as usize` is a no-op — and its `num_vert()` divides
@@ -581,6 +607,17 @@ namespace ManifoldSharp
 				imp.MeshRelation.MeshIdTransform[meshId] = relation;
 			}
 
+			bool keepCoplanar = refs != null;
+			if (refs != null)
+			{
+				allTriRef = refs.TriRef.ToArray();
+				imp.MeshRelation.MeshIdTransform.Clear();
+				foreach (KeyValuePair<int, Relation> entry in refs.Relations)
+				{
+					imp.MeshRelation.MeshIdTransform[entry.Key] = entry.Value;
+				}
+			}
+
 			// Build triangles, filtering out degenerates from merges
 			List<IVec3> triProp = new List<IVec3>(numTri);
 			List<IVec3> triVert = new List<IVec3>();
@@ -671,7 +708,20 @@ namespace ManifoldSharp
 			imp.DedupePropVerts();
 			imp.CalculateBBox();
 			imp.SetEpsilon(mesh.Tolerance, false);
+
+			// Supplied references keep their own coplanar groups (the flood fill still
+			// sets the face normals).
+			int[] kept = keepCoplanar
+				? imp.MeshRelation.TriRef.Select(r => r.CoplanarId).ToArray()
+				: Array.Empty<int>();
 			imp.SetNormalsAndCoplanar();
+			for (int i = 0; i < kept.Length && i < imp.MeshRelation.TriRef.Count; i++)
+			{
+				TriRef r = imp.MeshRelation.TriRef[i];
+				r.CoplanarId = kept[i];
+				imp.MeshRelation.TriRef[i] = r;
+			}
+
 			if (skipSwap)
 			{
 				// remove_degenerates without its swap_degenerates stage; see
@@ -694,5 +744,27 @@ namespace ManifoldSharp
 		{
 			this.imp.SetEpsilon(epsilon, false);
 		}
+	}
+
+	/// <summary>
+	/// Per-triangle references and relations the robust engine supplies for a mesh it
+	/// assembled (<see cref="Manifold.FromMeshGL64RobustAssembled"/>).
+	/// </summary>
+	internal sealed class AssembledRefs
+	{
+		/// <summary>Creates the bundle.</summary>
+		/// <param name="triRef">One reference per triangle of the assembled mesh.</param>
+		/// <param name="relations">The relations their mesh IDs name.</param>
+		public AssembledRefs(List<TriRef> triRef, SortedDictionary<int, Relation> relations)
+		{
+			this.TriRef = triRef;
+			this.Relations = relations;
+		}
+
+		/// <summary>One reference per triangle of the assembled mesh.</summary>
+		public List<TriRef> TriRef { get; }
+
+		/// <summary>The relations the references' mesh IDs name.</summary>
+		public SortedDictionary<int, Relation> Relations { get; }
 	}
 }

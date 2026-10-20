@@ -43,12 +43,17 @@ namespace ManifoldSharp.Tests
 	public class RobustCoplanarCrossCopyTests
 	{
 		/// <summary>
-		/// SHA-256 of the robust union's MeshGL64 (tri verts, then vertex property bits),
-		/// captured from the straight transcription of the Rust's phase 3 before it was
-		/// optimized. Any change here is a change to a computed result, which the
-		/// maintenance contract forbids.
+		/// SHA-256 of the robust union's MeshGL64 (tri verts, then vertex property bits).
+		/// First captured from the straight transcription of the Rust's phase 3 before it
+		/// was optimized; re-frozen, in step with manifold-rust a4063bc, when robust results
+		/// began carrying their input faces' references (Robust/Provenance.cs, the Rust's
+		/// docs/CPP_DIVERGENCES.md entry 14): each of the 16 cubes is its own source face
+		/// now, so simplification no longer merges triangles across cubes and the export
+		/// groups them into one run per cube: 118 triangles in 17 runs, with volume 20.5,
+		/// area 54 and genus 0 unchanged. Any change here is a change to a computed result,
+		/// which the maintenance contract forbids.
 		/// </summary>
-		private const string FrozenUnionHash = "8E910C9A57BC34E4421978487DDFFB679CB62180E3B94B5C162877B30EA5CE76";
+		private const string FrozenUnionHash = "05D20DD343AFEA0B90C704F0A65BDAF47C66D4E8055D70019743FEF2D65126CF";
 
 		/// <summary>
 		/// The union's bits are the ones the unoptimized cross-copy produced, sequentially

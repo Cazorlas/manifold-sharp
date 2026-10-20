@@ -347,26 +347,24 @@ namespace ManifoldSharp.Tests
 				.IsGreaterThan(512)
 				.Because("the robust union must leave geometry to compare");
 
+			// Robust results carry their operands' face references (Robust/Provenance.cs),
+			// so the run labels are the two spheres' own original IDs, the same on every
+			// run: they are compared along with the geometry.
 			await AssertSameGeometry(
 				"robust union sequential vs parallel",
 				firstSequential,
 				parallel,
-				compareRunLabels: false);
-
-			// Same shape as the Minkowski test, and for the same reason: robust assembly
-			// mints one fresh original ID per result from the process-global counter, so
-			// the label moves between two SEQUENTIAL runs too. Measuring that here is what
-			// justifies excluding it above, instead of excluding it on trust.
+				compareRunLabels: true);
 			await Assert.That(secondSequential.RunOriginalId.SequenceEqual(firstSequential.RunOriginalId))
-				.IsFalse()
+				.IsTrue()
 				.Because(
-					"robust assembly relabels on every run, sequential included, so the "
-					+ "label is not evidence about parallelism either way");
+					"robust results name their operands' original IDs, so two sequential "
+					+ "runs carry the same labels");
 			await AssertSameGeometry(
 				"robust union sequential twice",
 				firstSequential,
 				secondSequential,
-				compareRunLabels: false);
+				compareRunLabels: true);
 		}
 	}
 }

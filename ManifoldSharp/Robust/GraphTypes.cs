@@ -206,8 +206,9 @@ namespace ManifoldSharp.Robust
 
 	/// <summary>
 	/// One output fragment: a sub-triangle of an arranged input triangle, or an untouched
-	/// whole triangle. <c>v</c> is wound to match the input mesh's outward orientation;
-	/// <see cref="Vi"/> are the interned ids of the same three vertices.
+	/// whole triangle; <see cref="Vi"/> are the interned ids of its three vertices.
+	/// <see cref="Mesh"/> and <see cref="Tri"/> name the input triangle the fragment lies
+	/// on — the provenance assembly turns into the output triangle's <c>TriRef</c>.
 	/// </summary>
 	/// <remarks>
 	/// A readonly struct because the Rust derives <c>Clone, Copy</c>: pieces are held in
@@ -222,29 +223,39 @@ namespace ManifoldSharp.Robust
 		public readonly int Tri;
 
 		/// <summary>
-		/// Interned vertex ids (indices into <see cref="IntersectionGraph.Verts"/>), wound
-		/// to the input mesh's outward orientation. Pieces carry no coordinates of their
-		/// own — the shared tables keep untouched triangles free of rational clones
-		/// entirely.
+		/// Interned vertex ids (indices into <see cref="IntersectionGraph.Verts"/>). Pieces
+		/// carry no coordinates of their own — the shared tables keep untouched triangles
+		/// free of rational clones entirely.
 		/// </summary>
 		public readonly UVec3 Vi;
+
+		/// <summary>
+		/// Whether <see cref="Vi"/> winds against the originating triangle. The graph's
+		/// pieces are all wound like their input triangle (<c>false</c>); extraction winds
+		/// each kept wall from the cell labels instead, and records here when that reversed
+		/// it, so assembly can export the triangle as a backside run.
+		/// </summary>
+		public readonly bool Flipped;
 
 		/// <summary>Creates a piece.</summary>
 		/// <param name="mesh">0 for P, 1 for Q.</param>
 		/// <param name="tri">Index of the originating triangle in its soup.</param>
-		/// <param name="vi">The three interned vertex ids, in the input winding.</param>
-		public Piece(byte mesh, int tri, UVec3 vi)
+		/// <param name="vi">The three interned vertex ids.</param>
+		/// <param name="flipped">Whether <paramref name="vi"/> winds against the originating triangle.</param>
+		public Piece(byte mesh, int tri, UVec3 vi, bool flipped)
 		{
 			this.Mesh = mesh;
 			this.Tri = tri;
 			this.Vi = vi;
+			this.Flipped = flipped;
 		}
 
 		/// <summary>The Rust's derived <c>Debug</c>, for trace diffing.</summary>
-		/// <returns>The three fields in declaration order.</returns>
+		/// <returns>The four fields in declaration order.</returns>
 		public override string ToString()
 		{
-			return $"Piece {{ mesh: {this.Mesh}, tri: {this.Tri}, vi: [{this.Vi.X}, {this.Vi.Y}, {this.Vi.Z}] }}";
+			string flipped = this.Flipped ? "true" : "false";
+			return $"Piece {{ mesh: {this.Mesh}, tri: {this.Tri}, vi: [{this.Vi.X}, {this.Vi.Y}, {this.Vi.Z}], flipped: {flipped} }}";
 		}
 	}
 

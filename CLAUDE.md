@@ -32,7 +32,7 @@ Rust's, and any change — a bug fix, an optimization, a new feature — inherit
 
 ## Reference and oracle
 
-- **Reference:** the Rust tree at `~/Development/rust-apps/manifold-rust` (crate v0.16.0, release commit `d1cdf28`, which carries every change this port mirrors),
+- **Reference:** the Rust tree at `~/Development/rust-apps/manifold-rust` (crate v0.18.0, release commit `b35c6bf`, which carries every change this port mirrors),
   which matches C++ Manifold v3.5.0 semantics — the Rust parent pins `541c33bd`; its
   cpp-reference working tree sits at v3.5.2 / `11235e6b`, delta audited as nothing-to-port,
   and transcribed fixtures in this repo cite the v3.5.2 commit they were read from. The
@@ -136,6 +136,17 @@ Rust's, and any change — a bug fix, an optimization, a new feature — inherit
   `RepairOrientationWithToken` / `PlanRepairWithToken` exist in the Rust from `34787c6`
   (retired entry 11). None of these moves geometry; the published crate 0.15.0 and NuGet
   ManifoldRust 0.5.1 predate all of them, and the oracle lane observes none of them.
+  Likewise robust-engine results carry their input faces' references (manifold-rust
+  `a4063bc`, its CPP_DIVERGENCES entry 14, which describes behaviour this port shares;
+  `Robust/Provenance.cs`): every output triangle keeps the `TriRef` of the input triangle
+  it lies on (P's face where coplanar faces of both operands coincide; a backside sibling
+  run where the cell labels reversed it), and the assembled import keeps those coplanar
+  IDs, so simplification merges only triangles of one source face. Robust results' run
+  tables and face IDs, and - through that simplification - their triangle counts and
+  vertex lists, therefore differ against a Rust checkout older than `a4063bc`, or the
+  NuGet ManifoldRust 0.5.2 natives: twelve of the oracle lane's robust rows disagree with
+  0.5.2 and need natives built from crate 0.18.0 (`b35c6bf`). The crate v0.17.0
+  (`f11991f`) added only the face-ID provenance tests and doc comments.
   Two items in the Rust's CPP_DIVERGENCES "Known unresolved mismatches" describe
   behaviour this port shares. The exact union of the Thingi10K 641145 folded operand pair
   comes out 3.9e-3 short (`SwapDegenerates` cuts solid beside a zero-thickness fin;

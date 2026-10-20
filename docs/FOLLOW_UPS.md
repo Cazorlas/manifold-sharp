@@ -26,6 +26,15 @@ future session pick it up. Delete an entry when it is done — see `docs/CLAUDE.
 
 ## Upstream (manifold-rust)
 
+- **The oracle lane needs NuGet ManifoldRust 0.5.3, built from crate 0.18.0 (`b35c6bf`).**
+  Robust results carry their input faces' references since manifold-rust `a4063bc`
+  (`Robust/Provenance.cs` here), which changes robust triangle counts and vertex lists, so
+  twelve robust rows of `ManifoldSharp.OracleTests` disagree with the pinned 0.5.2 natives
+  (all 34 agree, sequential and parallel, with `MANIFOLD_RS_NATIVE` pointed at a cargo
+  build of `b35c6bf`'s `manifold-ffi`). The FFI ABI is unchanged, so the bump is a patch:
+  `dotnet/ManifoldRust/ManifoldRust.csproj` 0.5.3, tag `nuget-v0.5.3`, then move the pin in
+  `ManifoldSharp.OracleTests.csproj` and CLAUDE.md's Reference section.
+
 - **An n-ary CSG-tree union can produce a self-intersecting result where the pairwise fold of
   the same operands does not.** Found from MatterCAD's bevel: 27 operands (17 swept run
   cutters plus 10 corner-patch shells), every one of them individually `Clean` and manifold by

@@ -315,7 +315,10 @@ namespace ManifoldSharp
 
 		/// <summary>
 		/// Port of C++ <c>Manifold::AsOriginal()</c>.
-		/// Removes all mesh relations and recreates as an original mesh.
+		/// Removes all mesh relations (original IDs, face IDs, transforms) and recreates this
+		/// as an original mesh with a new ID; exported face IDs then fall back to coplanar
+		/// groups. To keep caller-assigned face IDs, import a <see cref="MeshGL"/> with
+		/// <c>FaceId</c> set instead (see <see cref="FromMeshGL"/>).
 		/// </summary>
 		/// <returns>The manifold as a fresh original.</returns>
 		public Manifold AsOriginal()

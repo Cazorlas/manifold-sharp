@@ -55,17 +55,10 @@ namespace ManifoldSharp
 
 			// Soup inputs (robust non-manifold import) cannot go through
 			// create_halfedges' strict pairing below; concatenate them geometrically
-			// instead. Mesh relations are not preserved on this path — soups carry
-			// none that survive a boolean anyway.
+			// instead, keeping every triangle's face reference.
 			if (meshes.Any(m => m.IsSoup))
 			{
-				List<Vec3[]> tris = new List<Vec3[]>();
-				foreach (ManifoldImpl m in meshes)
-				{
-					tris.AddRange(Robust.Soup.ImplToTris(m));
-				}
-
-				return Robust.RobustFunctions.AssembleAll(tris);
+				return Robust.RobustFunctions.AssembleAll(meshes);
 			}
 
 			int numProp = meshes.Max(m => m.NumProp);
