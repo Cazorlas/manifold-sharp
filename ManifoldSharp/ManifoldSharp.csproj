@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,7 +11,7 @@
     <!-- The whole point of this assembly is that it is pure managed code: no
          P/Invoke, no native artifact, no reflection. That is what lets it run on
          browser-wasm with no emcc link step, so keep it trim- and AOT-clean. -->
-    <IsAotCompatible>true</IsAotCompatible>
+    <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
@@ -47,6 +47,22 @@
          describe. "[1.5.4]" makes that case a NU1107 version conflict the consumer has
          to resolve deliberately instead. -->
     <PackageReference Include="Clipper2" Version="[1.5.4]" />
+  </ItemGroup>
+
+  <!-- paper branch (PAPER.md): what the sources need beyond netstandard2.0, for the
+       .NET Framework 4.8 Revit hosts. netstandard2.0 only; net10.0 has all of it in the
+       BCL. Polyfill is source only (nothing ships) and embeds its attributes so its
+       copies of .NET types stay invisible to InternalsVisibleTo friends. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PolyUseEmbeddedAttribute>true</PolyUseEmbeddedAttribute>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Polyfill" Version="11.4.1" PrivateAssets="all" />
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+    <PackageReference Include="System.Buffers" Version="4.5.1" />
+    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.0.0" />
+    <PackageReference Include="Microsoft.Bcl.HashCode" Version="1.1.1" />
   </ItemGroup>
 
   <!--

@@ -65,7 +65,7 @@ namespace ManifoldSharp
 		/// is assembly-wide and internal rather than per-file and private, because more
 		/// than one module needs it (Asin here, Sind in Types.TrigDegrees.cs) and two
 		/// copies is one copy too many to keep in step. It cannot be a <c>const</c>:
-		/// <see cref="BitConverter.UInt64BitsToDouble"/> is not a constant expression.
+		/// <c>BitConverter.UInt64BitsToDouble</c> is not a constant expression.
 		/// </remarks>
 		internal static readonly double PositiveQuietNaN =
 			BitConverter.UInt64BitsToDouble(0x7ff8_0000_0000_0000UL);

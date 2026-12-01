@@ -277,7 +277,7 @@ namespace ManifoldSharp
 		/// <remarks>
 		/// The Rust's "relaxed increment" does not survive the port intact, and the cost
 		/// model above is the Rust's, not this one's:
-		/// <see cref="Interlocked.Add(ref ulong, ulong)"/> is a full sequentially-consistent
+		/// <c>Interlocked.Add(ref ulong, ulong)</c> is a full sequentially-consistent
 		/// read-modify-write (a <c>lock xadd</c> on x64, <c>ldaddal</c> on ARM64), where Rust's
 		/// <c>fetch_add(Relaxed)</c> compiles to a barrier-free <c>ldadd</c>. .NET exposes no
 		/// relaxed RMW, so an instrumented item costs strictly more here than in the Rust.

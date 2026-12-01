@@ -56,10 +56,40 @@ namespace ManifoldSharp
 	/// marching phases copy them freely, so a reference-typed array field would
 	/// silently alias table entries that the Rust keeps independent.
 	/// </summary>
-	[InlineArray(7)]
+	/// paper branch: seven named fields and an indexer instead of <c>[InlineArray(7)]</c>,
+	/// which netstandard2.0 lacks - the same value-typed layout on every target (PAPER.md).
 	internal struct EdgeVertArray
 	{
-		private int element0;
+		private int element0, element1, element2, element3, element4, element5, element6;
+
+		public int this[int i]
+		{
+			readonly get => i switch
+			{
+				0 => element0,
+				1 => element1,
+				2 => element2,
+				3 => element3,
+				4 => element4,
+				5 => element5,
+				6 => element6,
+				_ => throw new IndexOutOfRangeException(),
+			};
+			set
+			{
+				switch (i)
+				{
+					case 0: element0 = value; break;
+					case 1: element1 = value; break;
+					case 2: element2 = value; break;
+					case 3: element3 = value; break;
+					case 4: element4 = value; break;
+					case 5: element5 = value; break;
+					case 6: element6 = value; break;
+					default: throw new IndexOutOfRangeException();
+				}
+			}
+		}
 	}
 
 	/// <summary>

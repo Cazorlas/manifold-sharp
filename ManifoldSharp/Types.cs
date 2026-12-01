@@ -75,7 +75,9 @@ namespace ManifoldSharp
 		public const double KPi = Math.PI;
 
 		/// <summary>Rust <c>K_TWO_PI</c> — tau (2*pi). Bit-identical to <c>std::f64::consts::TAU</c>.</summary>
-		public const double KTwoPi = Math.Tau;
+		// paper branch: netstandard2.0 has no Math.Tau; 2 * Math.PI is the same double
+		// bit for bit (doubling is exact), so this is not a numeric change.
+		public const double KTwoPi = 2 * Math.PI;
 
 		/// <summary>
 		/// Rust <c>K_HALF_PI</c> — pi/2. Halving is exact, so this is bit-identical to
